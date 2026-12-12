@@ -1,9 +1,9 @@
 // Offline shell + reminders.
 // App files are cached; data comes from Supabase (and the app's own local copy).
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'routine-' + VERSION;
 const FN = 'https://szlqtfoereknmjcraywm.supabase.co/functions/v1/notify';
-const SHELL = ['./', 'index.html', 'supabase.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png'];
+const SHELL = ['./', 'index.html', 'supabase.js', 'adhan.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -7,6 +7,7 @@
 // generated here on first use, so no secret ever leaves the server.
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.110.0";
+import { CalculationMethod, Coordinates, PrayerTimes } from "npm:adhan@4.4.6";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 let CFG: Record<string, string> | null = null;
@@ -33,7 +34,37 @@ const CORS = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-type Item = { id: string; time: string; title: string; cat: string; prayer?: boolean };
+type Item = { id: string; time: string; title: string; cat: string; prayer?: boolean; pt?: string; rel?: { p: string; off: number } };
+type Loc = { lat: number; lng: number; tz: string; method?: string };
+const LOC0: Loc = { lat: 29.9389, lng: 30.9139, tz: "Africa/Cairo", method: "Egyptian" };
+
+// Same calculation as the app (adhan, Egyptian method) so reminders follow the real prayer times each day.
+function prayerTimes(date: string, loc?: Partial<Loc>) {
+  const L = { ...LOC0, ...(loc ?? {}) };
+  const [y, m, d] = date.split("-").map(Number);
+  // deno-lint-ignore no-explicit-any
+  const par = ((CalculationMethod as any)[L.method ?? "Egyptian"] ?? CalculationMethod.Egyptian)();
+  const t = new PrayerTimes(new Coordinates(L.lat, L.lng), new Date(y, m - 1, d, 12), par);
+  const f = new Intl.DateTimeFormat("en-GB", { timeZone: L.tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const mm = (x: Date) => { const p = Object.fromEntries(f.formatToParts(x).map((q) => [q.type, q.value])); return +p.hour * 60 + +p.minute; };
+  return { fajr: mm(t.fajr), sunrise: mm(t.sunrise), dhuhr: mm(t.dhuhr), asr: mm(t.asr), maghrib: mm(t.maghrib), isha: mm(t.isha) } as Record<string, number>;
+}
+const fmt12 = (x: number) => { x = ((x % 1440) + 1440) % 1440; const h = Math.floor(x / 60); return `${h % 12 || 12}:${String(x % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+// deno-lint-ignore no-explicit-any
+function itemsFor(routine: any, date: string): Item[] {
+  const items: Item[] = routine?.days?.[dayOf(date)]?.items ?? [];
+  if (!items.some((i) => i.pt || i.rel)) return items;
+  let pt: Record<string, number>;
+  try { pt = prayerTimes(date, routine?.loc); } catch { return items; }
+  return items
+    .map((i) => {
+      const m = i.pt && pt[i.pt] != null ? pt[i.pt] : i.rel && pt[i.rel.p] != null ? pt[i.rel.p] + (+i.rel.off || 0) : null;
+      return m == null ? i : { ...i, time: fmt12(m) };
+    })
+    .map((i, n) => [i, n] as const)
+    .sort((a, b) => toMin(a[0].time) - toMin(b[0].time) || a[1] - b[1])
+    .map((x) => x[0]);
+}
 const DEFAULTS = {
   enabled: true, lead: 0, summary: true, summaryTime: "21:30", tz: "Africa/Cairo",
   cats: { fa: true, gy: true, wk: true, ml: true, hm: true, sl: true },
@@ -100,7 +131,7 @@ async function tick() {
   if (!cfg.enabled) return { skipped: "disabled" };
   const now = nowIn(cfg.tz);
   const { data: r } = await sb.from("routine").select("data").eq("id", "current").maybeSingle();
-  const items: Item[] = r?.data?.days?.[now.day]?.items ?? [];
+  const items: Item[] = itemsFor(r?.data, now.date);
   const { data: lg } = await sb.from("logs").select("data").eq("date", now.date).maybeSingle();
   const done: Record<string, boolean> = lg?.data?.done ?? {};
   let sent = 0;
@@ -138,7 +169,7 @@ async function mark(date: string, id: string, sig: string) {
   const log = lg?.data ?? { date, day: dayOf(date), done: {} };
   if (!log.plan?.length) {
     const { data: r } = await sb.from("routine").select("data").eq("id", "current").maybeSingle();
-    log.plan = (r?.data?.days?.[dayOf(date)]?.items ?? []).map((i: Item) => ({ id: i.id, time: i.time, title: i.title, cat: i.cat, prayer: !!i.prayer }));
+    log.plan = itemsFor(r?.data, date).map((i: Item) => ({ id: i.id, time: i.time, title: i.title, cat: i.cat, prayer: !!i.prayer }));
   }
   log.done = { ...(log.done ?? {}), [id]: true };
   // record the finish time (local "HH:MM") so on-time stats include ticks made from notifications

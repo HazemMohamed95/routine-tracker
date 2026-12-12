@@ -185,6 +185,7 @@ input[type=time]{height:44px;font:16px Inter,sans-serif;color:var(--ink);backgro
 .out{background:none;border:0;color:var(--mute);font-size:13px;text-decoration:underline;padding:12px;margin:0 auto;display:block}
 </style>
 <script src="supabase.js"></script>
+<script src="adhan.js"></script>
 </head>
 <body>
 
@@ -247,11 +248,29 @@ let session=null, authReady=false, authMode='signin', db=true, routine=LS.get('r
 try{const t=localStorage.getItem('rt_tab');if(t)tab=t}catch(e){}
 const todayK=()=>key(new Date());
 
+/* prayer times: calculated on the phone (adhan library, Egyptian method) so they are right for every date */
+const LOC0={lat:29.9389,lng:30.9139,tz:'Africa/Cairo',method:'Egyptian',name:'6th of October City'};
+const PTC={};
+function prayerTimes(k){
+  const L={...LOC0,...((routine&&routine.loc)||{})},ck=k+JSON.stringify(L);if(PTC[ck])return PTC[ck];
+  if(!window.adhan)return null;
+  try{const [y,m,d]=k.split('-').map(Number);const par=(adhan.CalculationMethod[L.method]||adhan.CalculationMethod.Egyptian)();
+    const t=new adhan.PrayerTimes(new adhan.Coordinates(L.lat,L.lng),new Date(y,m-1,d,12),par);
+    const f=new Intl.DateTimeFormat('en-GB',{timeZone:L.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const mm=x=>{const p=Object.fromEntries(f.formatToParts(x).map(q=>[q.type,q.value]));return +p.hour*60+ +p.minute};
+    return PTC[ck]={fajr:mm(t.fajr),sunrise:mm(t.sunrise),dhuhr:mm(t.dhuhr),asr:mm(t.asr),maghrib:mm(t.maghrib),isha:mm(t.isha)}}catch(e){return null}
+}
+function resolveItems(items,k){
+  const pt=prayerTimes(k);if(!pt||!items.some(i=>i.pt||i.rel))return items;
+  const out=items.map(i=>{let m=null;if(i.pt&&pt[i.pt]!=null)m=pt[i.pt];else if(i.rel&&pt[i.rel.p]!=null)m=pt[i.rel.p]+(+i.rel.off||0);
+    return m==null?i:{...i,time:fmt12(m)}});
+  return out.map((i,n)=>[i,n]).sort((a,b)=>toMin(a[0].time)-toMin(b[0].time)||a[1]-b[1]).map(x=>x[0]);
+}
 function planFor(d){
   const k=key(d), lg=logs[k];
   if(lg&&lg.plan&&k<todayK())return lg.plan;
   const day=routine&&routine.days&&routine.days[dk(d)];
-  return day?day.items||[]:(lg&&lg.plan)||[];
+  return day?resolveItems(day.items||[],k):(lg&&lg.plan)||[];
 }
 function dayStats(k,src){
   const lg=src[k]; if(!lg||!lg.plan||!lg.plan.length)return null;
