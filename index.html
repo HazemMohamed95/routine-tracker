@@ -128,7 +128,7 @@ textarea{width:100%;margin-top:10px;font:16px/1.4 Inter,sans-serif;color:var(--i
 .seg button{flex:1;height:36px;border:0;border-radius:8px;background:none;font-weight:600;font-size:13px;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line2);padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-nav.tabs div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav.tabs div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 nav.tabs button{border:0;background:none;height:56px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button[aria-current=page]{color:var(--ink);background:var(--soft)}
@@ -140,6 +140,14 @@ nav.tabs button[aria-current=page]{color:var(--ink);background:var(--soft)}
 .auth input{width:100%;height:48px;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:0 12px}
 .auth .btn{width:100%;height:48px}
 .err{color:var(--gy);font-size:14px;min-height:20px}
+.tg2{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--line2);font-size:15px}
+.tg2:last-child{border-bottom:0}
+.tg2 input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
+.stat{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink2);margin:10px 0 12px}
+.stat i{width:10px;height:10px;border-radius:50%;flex:none;margin-top:5px;background:var(--mute)}
+.stat i.on{background:var(--ml)}.stat i.bad{background:var(--gy)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+input[type=time]{height:44px;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:0 10px}
 .out{background:none;border:0;color:var(--mute);font-size:13px;text-decoration:underline;padding:12px;margin:0 auto;display:block}
 </style>
 <script src="supabase.js"></script>
@@ -162,6 +170,7 @@ nav.tabs button[aria-current=page]{color:var(--ink);background:var(--soft)}
   <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>Today</button>
   <button data-tab="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Week</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Stats</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Reminders</button>
 </div></nav>
 
 <script>
@@ -323,6 +332,59 @@ function vStats(){
   return h;
 }
 
+/* ---------- reminders ---------- */
+const FN='https://szlqtfoereknmjcraywm.supabase.co/functions/v1/notify';
+const NDEF={enabled:true,lead:0,summary:true,summaryTime:'21:30',tz:'Africa/Cairo',cats:{fa:true,gy:true,wk:true,ml:true,hm:true,sl:true}};
+let nset=JSON.parse(JSON.stringify(NDEF)),pushSub=null,nmsg='';
+const pushOK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function callFn(body){const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?session.access_token:'')},body:JSON.stringify(body)});return r.json()}
+async function saveSub(sub){const j=sub.toJSON();await SB.from('push_subscriptions').upsert({endpoint:j.endpoint,sub:j,user_agent:navigator.userAgent.slice(0,200)})}
+async function saveN(){nset.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Africa/Cairo';const {error}=await SB.from('settings').upsert({id:'notifications',data:nset});nmsg=error?'Could not save: '+error.message:'Saved';if(tab==='settings')render()}
+async function loadN(){
+  const {data}=await SB.from('settings').select('data').eq('id','notifications').maybeSingle();
+  if(data&&data.data)nset={...NDEF,...data.data,cats:{...NDEF.cats,...(data.data.cats||{})}};
+  if(pushOK){try{const reg=await navigator.serviceWorker.ready;pushSub=await reg.pushManager.getSubscription();
+    if(pushSub&&Notification.permission==='granted')await saveSub(pushSub);}catch(e){}}
+  if(tab==='settings')render();
+}
+async function turnOn(){
+  nmsg='Asking your phone for permission…';render();
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){nmsg=perm==='denied'?'Notifications are blocked for this app. Allow them in your phone settings, then try again.':'Permission was not given.';render();return}
+    const reg=await navigator.serviceWorker.ready;const {key}=await callFn({mode:'key'});
+    pushSub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
+    await saveSub(pushSub);nset.enabled=true;await saveN();nmsg='Reminders are on. Sending a test…';render();
+    const t=await callFn({mode:'test'});nmsg=t.sent?'Reminders are on. A test notification is on its way.':'Reminders are on, but the test did not arrive: '+(t.error||'unknown');render();
+  }catch(e){nmsg='Could not turn on reminders: '+(e&&e.message||e);render()}
+}
+async function turnOff(){
+  try{if(pushSub){await SB.from('push_subscriptions').delete().eq('endpoint',pushSub.endpoint);await pushSub.unsubscribe()}}catch(e){}
+  pushSub=null;const {count}=await SB.from('push_subscriptions').select('endpoint',{count:'exact',head:true});
+  if(!count){nset.enabled=false;await saveN()}nmsg='Reminders are off on this phone.';render();
+}
+function vSettings(){
+  let st,cls='',btn='';
+  if(!pushOK&&isIOS&&!standalone){st='On iPhone, reminders only work in the installed app. Open Routine from your home screen icon, then come back here.';cls='bad'}
+  else if(!pushOK){st='This browser does not support notifications. Use Chrome on Android or the installed app on iPhone (iOS 16.4 or later).';cls='bad'}
+  else if(Notification.permission==='denied'){st='Notifications are blocked for this app. Allow them in your phone settings for Routine, then reopen it.';cls='bad'}
+  else if(pushSub&&Notification.permission==='granted'&&nset.enabled){st='On. This phone gets a reminder when each task is due.';cls='on';btn='<button class="btn ghost" id="ntest">Send a test</button><button class="btn ghost" id="noff">Turn off</button>'}
+  else{st='Off. Turn on to get a reminder when each task in your routine is due, with a Done button to tick it off.';btn='<button class="btn" id="non">Turn on reminders</button>'}
+  const leads=[[0,'On time'],[5,'5 min'],[10,'10 min'],[15,'15 min']];
+  return `<section class="card"><h2>Reminders</h2><div class="stat"><i class="${cls}"></i><span>${st}</span></div><div class="btnrow">${btn}</div>${nmsg?`<div class="st" style="margin-top:10px">${esc(nmsg)}</div>`:''}</section>
+  <section class="card"><h2>When</h2><div class="cap">How early to remind you before each task.</div>
+    <div class="seg" role="group" aria-label="Reminder timing" style="margin-top:10px">${leads.map(([v,l])=>`<button data-lead="${v}" aria-pressed="${+nset.lead===v}">${l}</button>`).join('')}</div></section>
+  <section class="card"><h2>Which tasks</h2><div class="cap">Tasks you have already ticked are never reminded.</div>
+    <div style="margin-top:6px">${Object.entries(CATS).map(([c,l])=>`<label class="tg2"><span class="sw" style="width:10px;height:10px;border-radius:2px;background:var(--${c})"></span><span>${l}</span><input type="checkbox" data-cat="${c}" ${nset.cats[c]!==false?'checked':''}></label>`).join('')}</div></section>
+  <section class="card"><h2>Evening summary</h2><div class="cap">How the day went, and what is still open.</div>
+    <label class="tg2" style="margin-top:6px"><span></span><span>Send a summary</span><input type="checkbox" id="nsum" ${nset.summary?'checked':''}></label>
+    <label class="tg2"><span></span><span>At</span><input type="time" id="nsumt" value="${esc(nset.summaryTime)}"></label></section>
+  <button class="out" id="signout">Sign out</button>`;
+}
+
 /* ---------- render ---------- */
 const main=document.getElementById('main');
 function render(){
@@ -337,13 +399,14 @@ function render(){
       <button class="btn ghost" type="button" id="amode">${authMode==='signup'?'I already have an account':'First time? Create account'}</button></form>`;return}
   if(!routine){ttl.textContent='Routine';sub.textContent=authReady?'Loading your routine…':'Starting…';hn.hidden=true;
     main.innerHTML=`<section class="card empty"><h2>Loading…</h2><p>If this stays here, check your connection.</p></section>`;return}
-  hn.hidden=tab==='stats';
+  hn.hidden=tab==='stats'||tab==='settings';
   if(tab==='today'){const k=key(cur);ttl.textContent=k===todayK()?'Today':DNAME[dk(cur)];
     sub.textContent=cur.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
     document.getElementById('next').disabled=k>=key(add(new Date(),6));main.innerHTML=vToday()}
   else if(tab==='week'){ttl.textContent='Week';const ws=add(weekStart(new Date()),weekOff*7);sub.textContent=fmtD(ws)+' – '+fmtD(add(ws,6))+' · weeks start Saturday';
     document.getElementById('next').disabled=weekOff>=1;main.innerHTML=vWeek()}
-  else{ttl.textContent='Stats';sub.textContent=routine.title||'Weekly routine';main.innerHTML=vStats()+'<button class="out" id="signout">Sign out</button>'}
+  else if(tab==='settings'){ttl.textContent='Reminders';sub.textContent='Notifications on this phone';hn.hidden=true;main.innerHTML=vSettings()}
+  else{ttl.textContent='Stats';sub.textContent=routine.title||'Weekly routine';main.innerHTML=vStats()}
 }
 
 function setSt(t){const st=document.getElementById('savest');if(st)st.textContent=t}
@@ -366,6 +429,10 @@ document.addEventListener('click',e=>{
   if(t.id==='prev'){if(tab==='today')cur=add(cur,-1);else weekOff--;render();return}
   if(t.id==='next'){if(tab==='today')cur=add(cur,1);else weekOff++;render();return}
   if(t.id==='amode'){authMode=authMode==='signup'?'signin':'signup';render();return}
+  if(t.id==='non'){turnOn();return}
+  if(t.id==='noff'){turnOff();return}
+  if(t.id==='ntest'){nmsg='Sending…';render();callFn({mode:'test'}).then(r=>{nmsg=r.sent?'Test sent. It should appear in a few seconds.':'Test failed: '+(r.error||'no device subscribed');render()});return}
+  if(t.dataset.lead){nset.lead=+t.dataset.lead;render();saveN();return}
   if(t.id==='signout'){SB.auth.signOut();return}
   if(t.id==='thisweek'){weekOff=0;render();return}
   if(t.id==='sampleOn'){sample=true;render();return}
@@ -380,7 +447,10 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='authf')return;e.p
   let r;if(authMode==='signup'){r=await SB.auth.signUp({email:em,password:pw});if(!r.error&&!r.data.session)r=await SB.auth.signInWithPassword({email:em,password:pw})}
   else r=await SB.auth.signInWithPassword({email:em,password:pw});
   if(r.error){const m=r.error.message||'';er.textContent=/closed|Database error/i.test(m)?'This app already has its account. Use Sign in.':m}});
-document.addEventListener('change',e=>{if(e.target.id==='note'){const k=key(cur);const lg=ensure(k);lg.note=e.target.value.slice(0,2000);save(k)}});
+document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.cat){nset.cats[e.target.dataset.cat]=e.target.checked;saveN();return}
+  if(e.target.id==='nsum'){nset.summary=e.target.checked;saveN();return}
+  if(e.target.id==='nsumt'&&/^\d{2}:\d{2}$/.test(e.target.value)){nset.summaryTime=e.target.value;saveN();return}if(e.target.id==='note'){const k=key(cur);const lg=ensure(k);lg.note=e.target.value.slice(0,2000);save(k)}});
 
 async function load(){
   if(!session)return;
@@ -396,9 +466,11 @@ function subscribe(){
 }
 SB.auth.onAuthStateChange((ev,s2)=>{const was=session&&session.user.id;session=s2;authReady=true;
   if(!s2){routine=null;logs={};pending={};try{['rt_routine','rt_logs','rt_pending'].forEach(k=>localStorage.removeItem(k))}catch(e){};if(chan){SB.removeChannel(chan);chan=null}render();return}
-  if(was!==s2.user.id){render();load().then(flush);subscribe()}});
+  if(was!==s2.user.id){render();load().then(flush);subscribe();loadN()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(todayK()!==lastDay){lastDay=todayK();cur=new Date();weekOff=0}flush().then(load)}});
 window.addEventListener('online',()=>flush().then(load));
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='refresh')load()});
+if(location.hash==='#reminders')tab='settings';
 render();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
