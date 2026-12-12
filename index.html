@@ -28,6 +28,7 @@
 --ink:light-dark(#18181B,#f4f4f5);--ink2:light-dark(#3F3F46,#d4d4d8);--mute:light-dark(#52525B,#a1a1aa);
 --fa:light-dark(#7E22CE,#c084fc);--gy:light-dark(#C2410C,#fb923c);--wk:light-dark(#1D4ED8,#7aa2ff);--ml:light-dark(#15803D,#4ade80);--hm:light-dark(#0F766E,#2dd4bf);--sl:light-dark(#4B5563,#9ca3af);
 --pray:light-dark(#F3EEFC,#271b36);--prayink:light-dark(#3B0764,#e9d5ff);
+--ok:var(--ml);--lt:light-dark(#B45309,#fbbf24);--vl:light-dark(#B91C1C,#f87171);--nt:light-dark(#A1A1AA,#5b5b63);
 --h0:light-dark(#F4F4F5,#1f1f24);--h1:light-dark(#DCFCE7,#14361f);--h2:light-dark(#86EFAC,#1d6b38);--h3:light-dark(#22C55E,#22a052);--h4:light-dark(#15803D,#4ade80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -68,7 +69,7 @@ main{flex:1;padding:14px max(16px,env(safe-area-inset-right,0px)) calc(96px + en
 .it.now{box-shadow:inset 3px 0 0 var(--ink)}
 .it .tw{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .ftb{border:0;background:none;padding:2px 0;font-size:13px;font-weight:600;color:var(--mute);text-align:left;min-height:24px}
-.ftb.ok{color:var(--ml)}.ftb.late{color:var(--gy)}
+.ftb.ok{color:var(--ok)}.ftb.late{color:var(--lt)}.ftb.vlate{color:var(--vl)}
 .ftb::after{content:" ✎";font-weight:400;opacity:.7}
 .ed{list-style:none;padding:8px 6px 12px;border-bottom:1px solid var(--line2)}
 .ed .q{font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:8px}
@@ -133,6 +134,26 @@ textarea{width:100%;margin-top:10px;font:16px/1.4 Inter,sans-serif;color:var(--i
 .miss li:last-child{border-bottom:0}
 .miss .sw{width:10px;height:10px;border-radius:2px}
 .empty{text-align:center;padding:28px 14px}
+.fh{display:flex;align-items:center;gap:8px}.fh i{width:12px;height:12px;border-radius:3px;display:block}
+.mk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.mk div{border:1px solid var(--line2);border-radius:10px;padding:10px}
+.mk b{display:block;font:700 24px/1 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.mk span{display:block;font-size:12px;color:var(--mute);margin-top:5px;line-height:1.3}
+.mk em{display:block;font-style:normal;font-size:12px;font-weight:600;margin-top:2px}
+.sb{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--soft);margin-top:14px;gap:2px}
+.sb i{display:block;height:100%}
+.k5{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-top:8px}
+.k5 span{display:inline-flex;align-items:center;gap:5px}.k5 b{color:var(--ink);font-variant-numeric:tabular-nums}
+.k5 i,.dg i{width:10px;height:10px;border-radius:50%;display:block}
+.s-on{background:var(--ok)}.s-late{background:var(--lt)}.s-vlate{background:var(--vl)}.s-nt{background:var(--nt)}.s-miss{border:1.5px solid var(--vl);background:transparent}
+.s-na{transform:scale(.35);background:var(--line)}.s-fut{background:transparent}
+.dg{display:grid;grid-template-columns:84px repeat(14,minmax(0,1fr)) 38px;gap:6px 2px;align-items:center;margin-top:14px;font-size:13px}
+.dg i{justify-self:center;width:11px;height:11px}
+.dg .nm{font-weight:600;line-height:1.15;overflow-wrap:anywhere;padding-right:4px}
+.dg .nm small{display:block;font-size:11px;font-weight:500;color:var(--mute)}
+.dg .pv{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.dg .hd{font-size:10px;color:var(--mute);text-align:center;font-weight:600}.dg .hd.t{color:var(--ink)}
+.fn{font-size:14px;margin-top:12px;color:var(--ink2)}
 .empty p{color:var(--mute);margin:8px auto 14px;max-width:34ch}
 .btn{height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
 .btn.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}
@@ -207,9 +228,15 @@ const m24=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s||'');return m?+m[1]*60+ +m[2]
 const hm24=x=>{x=((Math.round(x)%1440)+1440)%1440;return pad(Math.floor(x/60))+':'+pad(x%60)};
 const fmt12=x=>{x=((x%1440)+1440)%1440;let h=Math.floor(x/60),ap=h<12?'am':'pm';h=h%12||12;return h+':'+pad(x%60)+' '+ap};
 const lateBy=(plan,at)=>{let d=at-plan;if(d<-720)d+=1440;if(d>720)d-=1440;return d};
-const grace=()=>+((typeof nset!=='undefined'&&nset&&nset.grace)||15);
+const AREAS={pr:{t:'Prayers',c:'fa',opts:[5,10,15,20,30],def:15},gy:{t:'Gym',c:'gy',opts:[15,30,45,60],def:30},wk:{t:'Work',c:'wk',opts:[5,10,15,20,30],def:15},ot:{t:'Everything else',c:'sl',opts:[5,10,15,20,30],def:15}};
+const areaOf=i=>i.prayer?'pr':i.cat==='gy'?'gy':i.cat==='wk'?'wk':'ot';
+const allowA=a=>{const s=(typeof nset!=='undefined'&&nset)||{};const v=s.allow&&s.allow[a];return +(v!=null?v:AREAS[a].def)};
+const allow=i=>allowA(areaOf(i));
+const VLATE=60; // more than an hour past the planned time
+const lvl=(d,g)=>d<=g?'on':d<=VLATE?'late':'vlate';
+const status=(i,dn,at)=>{if(!dn)return 'miss';const a=m24(at);if(a==null)return 'nt';return lvl(lateBy(toMin(i.time),a),allow(i))};
 const durTxt=m=>m>=60?`${Math.floor(m/60)} h${m%60?' '+m%60+' min':''}`:`${m} min`;
-const lateTxt=d=>d<-1?`${durTxt(-d)} early`:d<=0?'on time':d<=grace()?`on time · +${d} min`:`${durTxt(d)} late`;
+const lateTxt=(d,g)=>d<-1?`${durTxt(-d)} early`:d<=0?'on time':d<=g?`on time · +${d} min`:`${durTxt(d)} late`;
 const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
 let editing=null;
 const fmtD=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short'});
@@ -243,12 +270,12 @@ function vToday(){
   const prayers=items.filter(i=>i.prayer);
   let h=`<section class="card hero">
     <div class="ring"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--ml)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-r)}" style="transition:stroke-dashoffset .4s"/></svg><b>${Math.round(r*100)}%</b></div>
-    <div><h2>${esc(meta.tag||'')}</h2><div class="cap">${c} of ${n} done${(()=>{const t=items.filter(i=>done[i.id]&&m24(atm[i.id])!=null);return t.length?` · ${t.filter(i=>lateBy(toMin(i.time),m24(atm[i.id]))<=grace()).length} on time`:''})()}${isToday?'':' · '+fmtD(d)}</div>
+    <div><h2>${esc(meta.tag||'')}</h2><div class="cap">${c} of ${n} done${(()=>{const t=items.filter(i=>done[i.id]&&m24(atm[i.id])!=null);return t.length?` · ${t.filter(i=>lateBy(toMin(i.time),m24(atm[i.id]))<=allow(i)).length} on time`:''})()}${isToday?'':' · '+fmtD(d)}</div>
     <div class="pills" aria-label="Prayers">${prayers.map(p=>`<span class="pd ${done[p.id]?'on':''}" title="${esc(p.title)}">${esc(p.title.slice(0,1))}</span>`).join('')}</div></div>
   </section>`;
   if(k>todayK())h+=`<div class="banner">This day is ahead. You can tick things off once it starts.</div>`;
   const ftag=i=>{if(!done[i.id])return '';const a=m24(atm[i.id]);if(a==null)return `<button class="ftb" data-edit="${esc(i.id)}">Add finish time</button>`;
-    const dl=lateBy(toMin(i.time),a);return `<button class="ftb ${dl<=grace()?'ok':'late'}" data-edit="${esc(i.id)}" aria-label="Finished ${fmt12(a)}, ${lateTxt(dl)}. Change">${fmt12(a)} · ${lateTxt(dl)}</button>`};
+    const dl=lateBy(toMin(i.time),a),g=allow(i),lv=lvl(dl,g);return `<button class="ftb ${lv==='on'?'ok':lv}" data-edit="${esc(i.id)}" aria-label="Finished ${fmt12(a)}, ${lateTxt(dl,g)}. Change">${fmt12(a)} · ${lateTxt(dl,g)}</button>`};
   const editor=i=>{const pl=toMin(i.time),a=m24(atm[i.id]),nm=nowMin();
     return `<li class="ed"><div class="q">When did you finish ${esc(i.title)}?</div><div class="chips">
       <button data-at="${pl}" class="${a===pl?'pri':''}">On time · ${esc(i.time)}</button>
@@ -297,6 +324,54 @@ function makeSample(){
   return out;
 }
 
+function focusCard(area,keys,src){
+  const A=AREAS[area],tk=todayK(),nm=nowMin(),g=allowA(area),recs=[];
+  keys.forEach(k=>{const lg=src[k],dn=lg.done||{},at=lg.at||{};lg.plan.forEach(i=>{if(areaOf(i)!==area)return;
+    if(k===tk&&!dn[i.id]&&toMin(i.time)+allow(i)>nm)return; // not due yet
+    const a=m24(at[i.id]);recs.push({k,id:i.id==='jumuah'?'dhuhr':i.id,i,st:status(i,dn[i.id],at[i.id]),d:dn[i.id]&&a!=null?lateBy(toMin(i.time),a):null})})});
+  if(!recs.length)return '';
+  const n=recs.length,cnt=(rs,st)=>rs.filter(r=>r.st===st).length;
+  const C={on:cnt(recs,'on'),late:cnt(recs,'late'),vlate:cnt(recs,'vlate'),nt:cnt(recs,'nt'),miss:cnt(recs,'miss')};
+  const timed=C.on+C.late+C.vlate,done=n-C.miss;
+  const otr=rs=>{const t=rs.filter(r=>r.d!=null);return t.length?t.filter(r=>r.st==='on').length/t.length:null};
+  const c1=key(add(new Date(),-13)),c0=key(add(new Date(),-27));
+  const r1=otr(recs.filter(r=>r.k>=c1)),r0=otr(recs.filter(r=>r.k>=c0&&r.k<c1));
+  const dlt=r1!=null&&r0!=null?Math.round((r1-r0)*100):null;
+  const lateD=recs.filter(r=>r.st==='late'||r.st==='vlate').map(r=>r.d).sort((a,b)=>a-b);
+  const med=lateD.length?lateD[Math.floor(lateD.length/2)]:null;
+  // rows: one per task, ordered by time of day
+  const rows=[];recs.forEach(r=>{let o=rows.find(x=>x.id===r.id);if(!o)rows.push(o={id:r.id,t:r.id==='dhuhr'?'Dhuhr':r.i.title.split(':')[0],m:toMin(r.i.time),rs:[]});o.rs.push(r)});
+  rows.sort((a,b)=>a.m-b.m);
+  const days=[];for(let x=13;x>=0;x--)days.push(add(new Date(),-x));
+  const ST={on:'on time',late:'late',vlate:'over 1 h late',nt:'done, no time',miss:'missed'};
+  let grid='<span></span>'+days.map(d=>`<span class="hd ${key(d)===tk?'t':''}">${'SMTWTFS'[d.getDay()]}</span>`).join('')+'<span class="hd" style="text-align:right">on time</span>';
+  rows.forEach(o=>{const lt=o.rs.filter(r=>r.st==='late'||r.st==='vlate'),ms=cnt(o.rs,'miss'),rr=otr(o.rs);
+    const sub=lt.length?`avg ${durTxt(Math.round(lt.reduce((s,r)=>s+r.d,0)/lt.length))} late`:o.rs.some(r=>r.d!=null)?'never late':ms?`missed ${ms}×`:'no times yet';
+    grid+=`<span class="nm">${esc(o.t)}<small>${sub}</small></span>`;
+    days.forEach(d=>{const k=key(d),r=o.rs.find(x=>x.k===k);
+      if(r){grid+=`<i class="s-${r.st}" title="${esc(fmtD(d))}: ${ST[r.st]}${r.d!=null&&r.st!=='on'?' ('+durTxt(Math.max(0,r.d))+')':''}"></i>`;return}
+      const lg=src[k],planned=k===tk?planFor(d).some(i=>(i.id==='jumuah'?'dhuhr':i.id)===o.id):lg&&lg.plan&&lg.plan.some(i=>(i.id==='jumuah'?'dhuhr':i.id)===o.id);
+      grid+=`<i class="s-${planned?'fut':'na'}"></i>`});
+    grid+=`<span class="pv">${rr==null?'–':pct(rr)}</span>`});
+  // one-line takeaway
+  const worst=rows.map(o=>({o,r:otr(o.rs),n:o.rs.filter(r=>r.d!=null).length})).filter(x=>x.n>=3&&x.r<1).sort((a,b)=>a.r-b.r)[0];
+  const mostMiss=[...rows].map(o=>({o,m:cnt(o.rs,'miss')/o.rs.length})).sort((a,b)=>b.m-a.m)[0];
+  let note='';
+  if(worst)note=`<b>${esc(worst.o.t)}</b> slips most: on time ${pct(worst.r)} of the time.`;
+  if(mostMiss&&mostMiss.m>=.25)note+=`${note?' ':''}<b>${esc(mostMiss.o.t)}</b> is missed ${pct(mostMiss.m)} of the time.`;
+  if(!note&&timed>=5&&C.on===timed)note='Every timed one on time. Keep it up.';
+  const seg=(st,v)=>v?`<i class="s-${st}" style="flex:${v}" title="${ST[st]}: ${v}"></i>`:'';
+  return `<section class="card"><div class="fh"><i style="background:var(--${A.c})"></i><h2>${A.t}</h2></div>
+    <div class="cap">On time means within ${g} min of the planned time. Change it on the Reminders tab.</div>
+    <div class="mk"><div><b>${pct(done/n)}</b><span>done · ${done} of ${n}</span></div>
+      <div><b>${timed?pct(C.on/timed):'–'}</b><span>on time${timed?` · ${C.on} of ${timed}`:''}</span>${dlt==null?'':`<em class="${dlt>=0?'up':'dn'}">${dlt>=0?'+':''}${dlt} pts vs 2 wks before</em>`}</div>
+      <div><b>${med==null?'–':durTxt(med)}</b><span>${med==null?'never late':'typical delay when late'}</span></div></div>
+    <div class="sb" role="img" aria-label="${Object.entries(C).map(([k,v])=>`${v} ${ST[k]}`).join(', ')}">${seg('on',C.on)}${seg('late',C.late)}${seg('vlate',C.vlate)}${seg('nt',C.nt)}${C.miss?`<i style="flex:${C.miss}" title="missed: ${C.miss}"></i>`:''}</div>
+    <div class="k5">${Object.entries(C).map(([k,v])=>`<span><i class="s-${k}"></i>${k==='on'?'On time':k==='late'?'Late':k==='vlate'?'Over 1 h late':k==='nt'?'No time':'Missed'} <b>${v}</b></span>`).join('')}</div>
+    <div class="dg" role="img" aria-label="Last 14 days, one dot per task">${grid}</div>
+    ${note?`<div class="fn">${note}</div>`:''}</section>`;
+}
+
 function vStats(){
   const src=sample?makeSample():logs;
   const keys=Object.keys(src).filter(k=>k<=todayK()&&src[k].plan&&src[k].plan.length).sort();
@@ -318,6 +393,7 @@ function vStats(){
     <div class="kpi"><div class="v">${pct(all/alln)}</div><div class="k">All time · ${keys.length} days logged</div></div>
     <div class="kpi"><div class="v">${streak}</div><div class="k">Day streak at 80%+</div></div>
     <div class="kpi"><div class="v">${pst}</div><div class="k">Days in a row with all 5 prayers</div></div></div>`;
+  h+=['pr','gy','wk'].map(a=>focusCard(a,keys,src)).join('');
   // heatmap 12 weeks
   const w0=add(ws,-77);let cells='';
   DAYS.forEach((dkey,r)=>{cells+=`<span>${DNAME[dkey].slice(0,3)}</span>`;for(let w=0;w<12;w++){const dd=add(w0,w*7+r),k=key(dd);
@@ -342,21 +418,13 @@ function vStats(){
     if(s.lg.plan.some(i=>i.id==='fajr')){const tgt=done.fajr?withFajr:noFajr;tgt[0]+=s.r;tgt[1]++}});
   const rowsH=(arr)=>arr.map(([nm,v,col])=>`<div class="row"><span class="nm">${esc(nm)}</span><span class="tr"><i style="width:${v*100}%;background:${col}"></i></span><span class="vv">${pct(v)}</span></div>`).join('');
   h+=`<section class="card"><h2>By category</h2><div class="rows">${rowsH(Object.keys(CATS).filter(c=>cat[c]).map(c=>[CATS[c],cat[c][0]/cat[c][1],`var(--${c})`]))}</div></section>`;
-  // punctuality
-  const G=grace(),ot={};let otN=0,otC=0;
+  // punctuality of everything else
+  const ot={};
   keys.forEach(k=>{const lg=src[k],at=lg.at||{},dn=lg.done||{};lg.plan.forEach(i=>{const a=m24(at[i.id]);if(!dn[i.id]||a==null)return;const dl=lateBy(toMin(i.time),a);
-    const o=ot[i.id]=ot[i.id]||{t:i.title,cat:i.cat,prayer:!!i.prayer,n:0,on:0,late:0,lateN:0,m:toMin(i.time)};o.n++;otN++;if(dl<=G){o.on++;otC++}else{o.late+=dl;o.lateN++}})});
-  const otRow=o=>[o.t+'|'+(o.lateN?`late ${o.lateN}×, avg ${Math.round(o.late/o.lateN)} min`:'never late'),o.on/o.n,`var(--${o.cat})`];
-  const rowsOT=arr=>arr.map(([nm,v,col])=>{const [a,b]=nm.split('|');return `<div class="row"><span class="nm">${esc(a)}<small>${esc(b)}</small></span><span class="tr"><i style="width:${v*100}%;background:${col}"></i></span><span class="vv">${pct(v)}</span></div>`}).join('');
-  if(otN){const P=['fajr','dhuhr','jumuah','asr','maghrib','isha'].map(x=>ot[x]).filter(Boolean),O=Object.values(ot).filter(o=>!o.prayer).sort((a,b)=>a.m-b.m);
-    const pN=P.reduce((s,o)=>s+o.n,0),pC=P.reduce((s,o)=>s+o.on,0);
-    h+=`<section class="card"><h2>On time</h2><div class="cap">Finished within ${G} min of the planned time, out of ${otN} ${otN===1?'task':'tasks'} with a finish time.</div>
-      <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="v">${pct(otC/otN)}</div><div class="k">All tasks on time</div></div>${pN?`<div class="kpi"><div class="v">${pct(pC/pN)}</div><div class="k">Prayers on time</div></div>`:''}</div>
-      ${P.length?`<div class="sub2">Prayers</div><div class="rows">${rowsOT(P.map(otRow))}</div>`:''}
-      ${O.length?`<div class="sub2">Gym, work and the rest</div><div class="rows">${rowsOT(O.map(otRow))}</div>`:''}</section>`}
-  // prayers
-  const pr=PRAYERS.map(p=>{const t=task[p];return t?[t.t,t.c/t.n,'var(--fa)']:null}).filter(Boolean);
-  if(pr.length)h+=`<section class="card"><h2>Prayer consistency</h2><div class="cap">How often each prayer is ticked when it is on the plan.</div><div class="rows">${rowsH(pr)}</div></section>`;
+    const o=ot[i.id]=ot[i.id]||{t:i.title,cat:i.cat,area:areaOf(i),n:0,on:0,late:0,lateN:0,m:toMin(i.time)};o.n++;if(dl<=allow(i))o.on++;else{o.late+=dl;o.lateN++}})});
+  const O=Object.values(ot).filter(o=>o.area==='ot').sort((a,b)=>a.m-b.m);
+  if(O.length){const rowsOT=O.map(o=>`<div class="row"><span class="nm">${esc(o.t)}<small>${o.lateN?`late ${o.lateN}×, avg ${durTxt(Math.round(o.late/o.lateN))}`:'never late'}</small></span><span class="tr"><i style="width:${o.on/o.n*100}%;background:var(--${o.cat})"></i></span><span class="vv">${pct(o.on/o.n)}</span></div>`).join('');
+    h+=`<section class="card"><h2>Everything else on time</h2><div class="cap">Share finished within ${allowA('ot')} min of the planned time.</div><div class="rows">${rowsOT}</div></section>`}
   const dowA=DAYS.filter(x=>dow[x]).map(x=>[DNAME[x],dow[x][0]/dow[x][1],'var(--wk)']);
   const best=[...dowA].sort((a,b)=>b[1]-a[1]);
   h+=`<section class="card"><h2>By weekday</h2><div class="cap">${best.length>1?`${best[0][0]} is your strongest day, ${best[best.length-1][0]} your weakest.`:''}</div><div class="rows">${rowsH(dowA)}</div></section>`;
@@ -381,7 +449,7 @@ function vStats(){
 
 /* ---------- reminders ---------- */
 const FN='https://szlqtfoereknmjcraywm.supabase.co/functions/v1/notify';
-const NDEF={enabled:true,lead:0,summary:true,summaryTime:'21:30',tz:'Africa/Cairo',cats:{fa:true,gy:true,wk:true,ml:true,hm:true,sl:true}};
+const NDEF={enabled:true,lead:0,summary:true,summaryTime:'21:30',tz:'Africa/Cairo',allow:{pr:15,gy:30,wk:15,ot:15},cats:{fa:true,gy:true,wk:true,ml:true,hm:true,sl:true}};
 let nset=JSON.parse(JSON.stringify(NDEF)),pushSub=null,nmsg='';
 const pushOK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -392,7 +460,7 @@ async function saveSub(sub){const j=sub.toJSON();await SB.from('push_subscriptio
 async function saveN(){nset.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Africa/Cairo';const {error}=await SB.from('settings').upsert({id:'notifications',data:nset});nmsg=error?'Could not save: '+error.message:'Saved';if(tab==='settings')render()}
 async function loadN(){
   const {data}=await SB.from('settings').select('data').eq('id','notifications').maybeSingle();
-  if(data&&data.data)nset={...NDEF,...data.data,cats:{...NDEF.cats,...(data.data.cats||{})}};
+  if(data&&data.data)nset={...NDEF,...data.data,cats:{...NDEF.cats,...(data.data.cats||{})},allow:{...NDEF.allow,...(data.data.allow||{})}};
   if(pushOK){try{const reg=await navigator.serviceWorker.ready;pushSub=await reg.pushManager.getSubscription();
     if(pushSub&&Notification.permission==='granted')await saveSub(pushSub);}catch(e){}}
   if(tab==='settings')render();
@@ -432,8 +500,8 @@ function vSettings(){
   return `<section class="card"><h2>Reminders</h2><div class="stat"><i class="${cls}"></i><span>${st}</span></div><div class="btnrow">${btn}</div>${nmsg?`<div class="st" style="margin-top:10px;font-size:14px;color:var(--ink2)">${esc(nmsg)}</div>`:''}<div class="st" style="margin-top:10px">Background service: ${swVer?esc(swVer):'updating… reopen the app if this stays'}</div></section>
   <section class="card"><h2>When</h2><div class="cap">How early to remind you before each task.</div>
     <div class="seg" role="group" aria-label="Reminder timing" style="margin-top:10px">${leads.map(([v,l])=>`<button data-lead="${v}" aria-pressed="${+nset.lead===v}">${l}</button>`).join('')}</div></section>
-  <section class="card"><h2>What counts as on time</h2><div class="cap">A task counts as on time if you finish it within this many minutes of its planned time.</div>
-    <div class="seg" role="group" aria-label="On-time window" style="margin-top:10px">${[5,10,15,20,30].map(v=>`<button data-grace="${v}" aria-pressed="${grace()===v}">${v} min</button>`).join('')}</div></section>
+  <section class="card"><h2>What counts as on time</h2><div class="cap">How long after the planned time a task still counts as on time. Over an hour counts as very late.</div>
+    ${Object.entries(AREAS).map(([a,A])=>`<div class="sub2">${A.t}</div><div class="seg" role="group" aria-label="${A.t} allowance" style="margin-top:6px">${A.opts.map(v=>`<button data-allow="${a}:${v}" aria-pressed="${allowA(a)===v}">${v} min</button>`).join('')}</div>`).join('')}</section>
   <section class="card"><h2>Which tasks</h2><div class="cap">Tasks you have already ticked are never reminded.</div>
     <div style="margin-top:6px">${Object.entries(CATS).map(([c,l])=>`<label class="tg2"><span class="sw" style="width:10px;height:10px;border-radius:2px;background:var(--${c})"></span><span>${l}</span><input type="checkbox" data-cat="${c}" ${nset.cats[c]!==false?'checked':''}></label>`).join('')}</div></section>
   <section class="card"><h2>Evening summary</h2><div class="cap">How the day went, and what is still open.</div>
@@ -490,7 +558,7 @@ document.addEventListener('click',e=>{
   if(t.id==='non'){turnOn();return}
   if(t.id==='noff'){turnOff();return}
   if(t.id==='ntest'){runTest();return}
-  if(t.dataset.grace){nset.grace=+t.dataset.grace;render();saveN();return}
+  if(t.dataset.allow){const [a,v]=t.dataset.allow.split(':');nset.allow={...(nset.allow||{}),[a]:+v};render();saveN();return}
   if(t.dataset.lead){nset.lead=+t.dataset.lead;render();saveN();return}
   if(t.id==='signout'){SB.auth.signOut();return}
   if(t.id==='thisweek'){weekOff=0;render();return}
