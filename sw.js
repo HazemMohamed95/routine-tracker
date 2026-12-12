@@ -1,6 +1,7 @@
 // Offline shell + reminders.
 // App files are cached; data comes from Supabase (and the app's own local copy).
-const CACHE = 'routine-v2';
+const VERSION = 'v3';
+const CACHE = 'routine-' + VERSION;
 const FN = 'https://szlqtfoereknmjcraywm.supabase.co/functions/v1/notify';
 const SHELL = ['./', 'index.html', 'supabase.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png'];
 
@@ -13,6 +14,9 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
 });
+
+// The app asks which version is running (shown on the Reminders tab).
+self.addEventListener('message', e => { if (e.data === 'version' && e.source) e.source.postMessage({ type: 'version', v: VERSION }); });
 
 // A reminder arrives from the server.
 self.addEventListener('push', e => {

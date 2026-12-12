@@ -361,6 +361,14 @@ async function turnOn(){
     const t=await callFn({mode:'test'});nmsg=t.sent?'Reminders are on. A test notification is on its way.':'Reminders are on, but the test did not arrive: '+(t.error||'unknown');render();
   }catch(e){nmsg='Could not turn on reminders: '+(e&&e.message||e);render()}
 }
+async function runTest(){
+  nmsg='Step 1: showing a notification directly from the app…';render();
+  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('Step 1: phone test',{body:'If you can see this, your phone shows Routine notifications.',icon:'icons/icon-192.png',badge:'icons/badge-96.png',tag:'local-test'})}
+  catch(e){nmsg='Step 1 failed: this phone would not show a notification ('+(e&&e.message||e)+'). Check that notifications for Routine are allowed in Android settings.';render();return}
+  nmsg='Step 1 done. Step 2: asking the server to send one (wait about 10 seconds)…';render();
+  const r=await callFn({mode:'test'}).catch(e=>({error:String(e)}));
+  nmsg=r.sent?'Step 2 sent by the server. If step 1 appeared but step 2 does not within 10 seconds, tell Claude.':'Step 2 failed: '+(r.error||'no device subscribed');render();
+}
 async function turnOff(){
   try{if(pushSub){await SB.from('push_subscriptions').delete().eq('endpoint',pushSub.endpoint);await pushSub.unsubscribe()}}catch(e){}
   pushSub=null;const {count}=await SB.from('push_subscriptions').select('endpoint',{count:'exact',head:true});
@@ -374,7 +382,7 @@ function vSettings(){
   else if(pushSub&&Notification.permission==='granted'&&nset.enabled){st='On. This phone gets a reminder when each task is due.';cls='on';btn='<button class="btn ghost" id="ntest">Send a test</button><button class="btn ghost" id="noff">Turn off</button>'}
   else{st='Off. Turn on to get a reminder when each task in your routine is due, with a Done button to tick it off.';btn='<button class="btn" id="non">Turn on reminders</button>'}
   const leads=[[0,'On time'],[5,'5 min'],[10,'10 min'],[15,'15 min']];
-  return `<section class="card"><h2>Reminders</h2><div class="stat"><i class="${cls}"></i><span>${st}</span></div><div class="btnrow">${btn}</div>${nmsg?`<div class="st" style="margin-top:10px">${esc(nmsg)}</div>`:''}</section>
+  return `<section class="card"><h2>Reminders</h2><div class="stat"><i class="${cls}"></i><span>${st}</span></div><div class="btnrow">${btn}</div>${nmsg?`<div class="st" style="margin-top:10px;font-size:14px;color:var(--ink2)">${esc(nmsg)}</div>`:''}<div class="st" style="margin-top:10px">Background service: ${swVer?esc(swVer):'updating… reopen the app if this stays'}</div></section>
   <section class="card"><h2>When</h2><div class="cap">How early to remind you before each task.</div>
     <div class="seg" role="group" aria-label="Reminder timing" style="margin-top:10px">${leads.map(([v,l])=>`<button data-lead="${v}" aria-pressed="${+nset.lead===v}">${l}</button>`).join('')}</div></section>
   <section class="card"><h2>Which tasks</h2><div class="cap">Tasks you have already ticked are never reminded.</div>
@@ -431,7 +439,7 @@ document.addEventListener('click',e=>{
   if(t.id==='amode'){authMode=authMode==='signup'?'signin':'signup';render();return}
   if(t.id==='non'){turnOn();return}
   if(t.id==='noff'){turnOff();return}
-  if(t.id==='ntest'){nmsg='Sending…';render();callFn({mode:'test'}).then(r=>{nmsg=r.sent?'Test sent. It should appear in a few seconds.':'Test failed: '+(r.error||'no device subscribed');render()});return}
+  if(t.id==='ntest'){runTest();return}
   if(t.dataset.lead){nset.lead=+t.dataset.lead;render();saveN();return}
   if(t.id==='signout'){SB.auth.signOut();return}
   if(t.id==='thisweek'){weekOff=0;render();return}
@@ -472,7 +480,16 @@ window.addEventListener('online',()=>flush().then(load));
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='refresh')load()});
 if(location.hash==='#reminders')tab='settings';
 render();
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+let swVer='',reloaded=false;
+function askVer(){const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(c)c.postMessage('version')}
+if('serviceWorker' in navigator){
+  const hadCtl=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}else askVer()});
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='version'){swVer=e.data.v;if(tab==='settings')render()}});
+  navigator.serviceWorker.ready.then(askVer);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
+}
 }
 </script>
 </body>
