@@ -141,6 +141,10 @@ async function mark(date: string, id: string, sig: string) {
     log.plan = (r?.data?.days?.[dayOf(date)]?.items ?? []).map((i: Item) => ({ id: i.id, time: i.time, title: i.title, cat: i.cat, prayer: !!i.prayer }));
   }
   log.done = { ...(log.done ?? {}), [id]: true };
+  // record the finish time (local "HH:MM") so on-time stats include ticks made from notifications
+  const { data: st } = await sb.from("settings").select("data").eq("id", "notifications").maybeSingle();
+  const now = nowIn(st?.data?.tz || DEFAULTS.tz);
+  if (now.date === date) log.at = { ...(log.at ?? {}), [id]: `${String(Math.floor(now.min / 60)).padStart(2, "0")}:${String(now.min % 60).padStart(2, "0")}` };
   log.updatedAt = new Date().toISOString();
   const { error } = await sb.from("logs").upsert({ date, data: log });
   return error ? json({ error: error.message }, 500) : json({ ok: true });

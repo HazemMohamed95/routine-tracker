@@ -66,6 +66,19 @@ main{flex:1;padding:14px max(16px,env(safe-area-inset-right,0px)) calc(96px + en
 .it.p .tt{font-weight:700;color:var(--prayink)}
 .it.done .tt{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1.5px}
 .it.now{box-shadow:inset 3px 0 0 var(--ink)}
+.it .tw{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.ftb{border:0;background:none;padding:2px 0;font-size:13px;font-weight:600;color:var(--mute);text-align:left;min-height:24px}
+.ftb.ok{color:var(--ml)}.ftb.late{color:var(--gy)}
+.ftb::after{content:" ✎";font-weight:400;opacity:.7}
+.ed{list-style:none;padding:8px 6px 12px;border-bottom:1px solid var(--line2)}
+.ed .q{font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.chips label{height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chips button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips input[type=time]{height:30px;border:0;background:var(--soft);border-radius:8px;font:15px Inter,sans-serif;color:var(--ink);padding:0 6px}
+.row .nm small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.big{font:700 40px/1 'Space Grotesk',sans-serif;margin-top:10px}
+.sub2{font-size:13px;font-weight:700;color:var(--ink2);margin:14px 0 0}
 .ck{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;padding:0}
 .ck span{width:24px;height:24px;border:2px solid var(--mute);border-radius:6px;display:grid;place-items:center;transition:background .15s}
 .ck[aria-pressed=true] span{border-color:currentColor;background:currentColor}
@@ -190,6 +203,15 @@ const dk=d=>JS2K[d.getDay()];
 const weekStart=d=>add(d,-((d.getDay()+1)%7)); // Saturday
 const pct=x=>Math.round(x*100)+'%';
 const toMin=t=>{const m=/(\d+):(\d+)\s*(am|pm)/i.exec(t||'');if(!m)return 0;let h=+m[1]%12;if(m[3].toLowerCase()==='pm')h+=12;return h*60+ +m[2]};
+const m24=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
+const hm24=x=>{x=((Math.round(x)%1440)+1440)%1440;return pad(Math.floor(x/60))+':'+pad(x%60)};
+const fmt12=x=>{x=((x%1440)+1440)%1440;let h=Math.floor(x/60),ap=h<12?'am':'pm';h=h%12||12;return h+':'+pad(x%60)+' '+ap};
+const lateBy=(plan,at)=>{let d=at-plan;if(d<-720)d+=1440;if(d>720)d-=1440;return d};
+const grace=()=>+((typeof nset!=='undefined'&&nset&&nset.grace)||15);
+const durTxt=m=>m>=60?`${Math.floor(m/60)} h${m%60?' '+m%60+' min':''}`:`${m} min`;
+const lateTxt=d=>d<-1?`${durTxt(-d)} early`:d<=0?'on time':d<=grace()?`on time · +${d} min`:`${durTxt(d)} late`;
+const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
+let editing=null;
 const fmtD=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short'});
 
 const SB=supabase.createClient('https://szlqtfoereknmjcraywm.supabase.co','sb_publishable_wc7yIgpIg1Di8nktBynkng_MzzmKCPu',{auth:{persistSession:true,autoRefreshToken:true}});
@@ -213,7 +235,7 @@ function dayStats(k,src){
 /* ---------- views ---------- */
 function vToday(){
   const d=cur,k=key(d),dayK=dk(d),meta=(routine.days[dayK]||{});
-  const items=planFor(d),lg=logs[k]||{},done=lg.done||{};
+  const items=planFor(d),lg=logs[k]||{},done=lg.done||{},atm=lg.at||{};
   const c=items.filter(i=>done[i.id]).length,n=items.length,r=n?c/n:0;
   const isToday=k===todayK(); const nowM=new Date().getHours()*60+new Date().getMinutes();
   let nextId=null; if(isToday){const nx=items.find(i=>!done[i.id]&&toMin(i.time)>=nowM-45);nextId=nx&&nx.id}
@@ -221,13 +243,23 @@ function vToday(){
   const prayers=items.filter(i=>i.prayer);
   let h=`<section class="card hero">
     <div class="ring"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--ml)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-r)}" style="transition:stroke-dashoffset .4s"/></svg><b>${Math.round(r*100)}%</b></div>
-    <div><h2>${esc(meta.tag||'')}</h2><div class="cap">${c} of ${n} done${isToday?'':' · '+fmtD(d)}</div>
+    <div><h2>${esc(meta.tag||'')}</h2><div class="cap">${c} of ${n} done${(()=>{const t=items.filter(i=>done[i.id]&&m24(atm[i.id])!=null);return t.length?` · ${t.filter(i=>lateBy(toMin(i.time),m24(atm[i.id]))<=grace()).length} on time`:''})()}${isToday?'':' · '+fmtD(d)}</div>
     <div class="pills" aria-label="Prayers">${prayers.map(p=>`<span class="pd ${done[p.id]?'on':''}" title="${esc(p.title)}">${esc(p.title.slice(0,1))}</span>`).join('')}</div></div>
   </section>`;
   if(k>todayK())h+=`<div class="banner">This day is ahead. You can tick things off once it starts.</div>`;
+  const ftag=i=>{if(!done[i.id])return '';const a=m24(atm[i.id]);if(a==null)return `<button class="ftb" data-edit="${esc(i.id)}">Add finish time</button>`;
+    const dl=lateBy(toMin(i.time),a);return `<button class="ftb ${dl<=grace()?'ok':'late'}" data-edit="${esc(i.id)}" aria-label="Finished ${fmt12(a)}, ${lateTxt(dl)}. Change">${fmt12(a)} · ${lateTxt(dl)}</button>`};
+  const editor=i=>{const pl=toMin(i.time),a=m24(atm[i.id]),nm=nowMin();
+    return `<li class="ed"><div class="q">When did you finish ${esc(i.title)}?</div><div class="chips">
+      <button data-at="${pl}" class="${a===pl?'pri':''}">On time · ${esc(i.time)}</button>
+      ${isToday?`<button data-at="${nm}" class="${a===nm?'pri':''}">Now · ${fmt12(nm)}</button>`:''}
+      ${[15,30,60].map(m=>`<button data-at="${pl+m}" class="${a===pl+m?'pri':''}">+${m} min</button>`).join('')}
+      <label>Exact time <input type="time" id="atpick" value="${hm24(a==null?(isToday?nm:pl):a)}"></label>
+      ${a!=null?'<button data-at="clear">No time</button>':''}
+      <button data-edclose="1">Close</button></div></li>`};
   h+=`<section class="card" style="padding:6px 8px"><ul class="list">${items.map(i=>`<li class="it ${i.prayer?'p':''} ${done[i.id]?'done':''} ${i.id===nextId?'now':''}">
-      <span class="tm c-${esc(i.cat)}">${esc(i.time)}</span><span class="tt">${esc(i.title)}</span>
-      <button class="ck c-${esc(i.cat)}" data-id="${esc(i.id)}" aria-pressed="${!!done[i.id]}" aria-label="${esc(i.title)}" ${k>todayK()?'disabled':''}><span>${CHECK}</span></button></li>`).join('')}</ul></section>`;
+      <span class="tm c-${esc(i.cat)}">${esc(i.time)}</span><span class="tw"><span class="tt">${esc(i.title)}</span>${ftag(i)}</span>
+      <button class="ck c-${esc(i.cat)}" data-id="${esc(i.id)}" aria-pressed="${!!done[i.id]}" aria-label="${esc(i.title)}" ${k>todayK()?'disabled':''}><span>${CHECK}</span></button></li>${editing===i.id&&done[i.id]?editor(i):''}`).join('')}</ul></section>`;
   h+=`<section class="card"><h2>How did the day go?</h2>
     <div class="rate" role="group" aria-label="Day rating">${[1,2,3,4,5].map(v=>`<button data-rate="${v}" aria-pressed="${lg.rating===v}" ${k>todayK()?'disabled':''}>${v}</button>`).join('')}</div>
     <label class="lbl" for="note" style="display:block;margin-top:12px">Notes</label>
@@ -259,8 +291,9 @@ function makeSample(){
   const out={},t=new Date();let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
   for(let b=1;b<=70;b++){const d=add(t,-b),day=routine.days[dk(d)];if(!day)continue;if(rnd()<.08)continue;
     const trend=.55+.3*(1-b/70),done={};
-    day.items.forEach(i=>{let p=trend;if(i.id==='fajr')p-=.25;if(i.cat==='gy')p-=.05;if(i.cat==='ml'||i.prayer)p+=.12;if(i.id==='winddown')p-=.2;if(dk(d)==='thu')p-=.1;if(rnd()<p)done[i.id]=true});
-    out[key(d)]={plan:day.items,done,rating:1+Math.floor(rnd()*5)}}
+    const at={};day.items.forEach(i=>{let p=trend;if(i.id==='fajr')p-=.25;if(i.cat==='gy')p-=.05;if(i.cat==='ml'||i.prayer)p+=.12;if(i.id==='winddown')p-=.2;if(dk(d)==='thu')p-=.1;
+      if(rnd()<p){done[i.id]=true;let dl=Math.floor(rnd()*rnd()*55)-4;if(i.id==='fajr')dl+=Math.floor(rnd()*35);if(i.id==='winddown'||i.cat==='wk')dl+=Math.floor(rnd()*30);at[i.id]=hm24(toMin(i.time)+dl)}});
+    out[key(d)]={plan:day.items,done,at,rating:1+Math.floor(rnd()*5)}}
   return out;
 }
 
@@ -309,6 +342,18 @@ function vStats(){
     if(s.lg.plan.some(i=>i.id==='fajr')){const tgt=done.fajr?withFajr:noFajr;tgt[0]+=s.r;tgt[1]++}});
   const rowsH=(arr)=>arr.map(([nm,v,col])=>`<div class="row"><span class="nm">${esc(nm)}</span><span class="tr"><i style="width:${v*100}%;background:${col}"></i></span><span class="vv">${pct(v)}</span></div>`).join('');
   h+=`<section class="card"><h2>By category</h2><div class="rows">${rowsH(Object.keys(CATS).filter(c=>cat[c]).map(c=>[CATS[c],cat[c][0]/cat[c][1],`var(--${c})`]))}</div></section>`;
+  // punctuality
+  const G=grace(),ot={};let otN=0,otC=0;
+  keys.forEach(k=>{const lg=src[k],at=lg.at||{},dn=lg.done||{};lg.plan.forEach(i=>{const a=m24(at[i.id]);if(!dn[i.id]||a==null)return;const dl=lateBy(toMin(i.time),a);
+    const o=ot[i.id]=ot[i.id]||{t:i.title,cat:i.cat,prayer:!!i.prayer,n:0,on:0,late:0,lateN:0,m:toMin(i.time)};o.n++;otN++;if(dl<=G){o.on++;otC++}else{o.late+=dl;o.lateN++}})});
+  const otRow=o=>[o.t+'|'+(o.lateN?`late ${o.lateN}×, avg ${Math.round(o.late/o.lateN)} min`:'never late'),o.on/o.n,`var(--${o.cat})`];
+  const rowsOT=arr=>arr.map(([nm,v,col])=>{const [a,b]=nm.split('|');return `<div class="row"><span class="nm">${esc(a)}<small>${esc(b)}</small></span><span class="tr"><i style="width:${v*100}%;background:${col}"></i></span><span class="vv">${pct(v)}</span></div>`}).join('');
+  if(otN){const P=['fajr','dhuhr','jumuah','asr','maghrib','isha'].map(x=>ot[x]).filter(Boolean),O=Object.values(ot).filter(o=>!o.prayer).sort((a,b)=>a.m-b.m);
+    const pN=P.reduce((s,o)=>s+o.n,0),pC=P.reduce((s,o)=>s+o.on,0);
+    h+=`<section class="card"><h2>On time</h2><div class="cap">Finished within ${G} min of the planned time, out of ${otN} ${otN===1?'task':'tasks'} with a finish time.</div>
+      <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="v">${pct(otC/otN)}</div><div class="k">All tasks on time</div></div>${pN?`<div class="kpi"><div class="v">${pct(pC/pN)}</div><div class="k">Prayers on time</div></div>`:''}</div>
+      ${P.length?`<div class="sub2">Prayers</div><div class="rows">${rowsOT(P.map(otRow))}</div>`:''}
+      ${O.length?`<div class="sub2">Gym, work and the rest</div><div class="rows">${rowsOT(O.map(otRow))}</div>`:''}</section>`}
   // prayers
   const pr=PRAYERS.map(p=>{const t=task[p];return t?[t.t,t.c/t.n,'var(--fa)']:null}).filter(Boolean);
   if(pr.length)h+=`<section class="card"><h2>Prayer consistency</h2><div class="cap">How often each prayer is ticked when it is on the plan.</div><div class="rows">${rowsH(pr)}</div></section>`;
@@ -327,6 +372,8 @@ function vStats(){
   if(gymDays.length)ins.push(`Gym: <b>${gymDone}</b> of ${gymDays.length} planned sessions done (${pct(gymDone/gymDays.length)}).`);
   const rated=keys.filter(k=>src[k].rating);if(rated.length>=4){const hi=rated.filter(k=>src[k].rating>=4),lo=rated.filter(k=>src[k].rating<=2);
     const avg=a=>a.reduce((s,k)=>s+dayStats(k,src).r,0)/a.length;if(hi.length&&lo.length)ins.push(`Days you rated 4–5 averaged <b>${pct(avg(hi))}</b> completion; days rated 1–2 averaged <b>${pct(avg(lo))}</b>.`)}
+  const lateMost=Object.values(ot).filter(o=>o.n>=3).sort((a,b)=>a.on/a.n-b.on/b.n)[0];
+  if(lateMost&&lateMost.on<lateMost.n)ins.push(`<b>${esc(lateMost.t)}</b> is your least punctual task: on time ${pct(lateMost.on/lateMost.n)} of the time${lateMost.lateN?`, and ${Math.round(lateMost.late/lateMost.lateN)} min late on average when it slips`:''}.`);
   if(ts.length)ins.push(`The task to focus on next is <b>${esc(ts[0].t)}</b>, done ${pct(ts[0].c/ts[0].n)} of the time.`);
   h+=`<section class="card"><h2>What the numbers say</h2><ul class="ins">${ins.map(x=>`<li>${x}</li>`).join('')}</ul></section>`;
   return h;
@@ -385,6 +432,8 @@ function vSettings(){
   return `<section class="card"><h2>Reminders</h2><div class="stat"><i class="${cls}"></i><span>${st}</span></div><div class="btnrow">${btn}</div>${nmsg?`<div class="st" style="margin-top:10px;font-size:14px;color:var(--ink2)">${esc(nmsg)}</div>`:''}<div class="st" style="margin-top:10px">Background service: ${swVer?esc(swVer):'updating… reopen the app if this stays'}</div></section>
   <section class="card"><h2>When</h2><div class="cap">How early to remind you before each task.</div>
     <div class="seg" role="group" aria-label="Reminder timing" style="margin-top:10px">${leads.map(([v,l])=>`<button data-lead="${v}" aria-pressed="${+nset.lead===v}">${l}</button>`).join('')}</div></section>
+  <section class="card"><h2>What counts as on time</h2><div class="cap">A task counts as on time if you finish it within this many minutes of its planned time.</div>
+    <div class="seg" role="group" aria-label="On-time window" style="margin-top:10px">${[5,10,15,20,30].map(v=>`<button data-grace="${v}" aria-pressed="${grace()===v}">${v} min</button>`).join('')}</div></section>
   <section class="card"><h2>Which tasks</h2><div class="cap">Tasks you have already ticked are never reminded.</div>
     <div style="margin-top:6px">${Object.entries(CATS).map(([c,l])=>`<label class="tg2"><span class="sw" style="width:10px;height:10px;border-radius:2px;background:var(--${c})"></span><span>${l}</span><input type="checkbox" data-cat="${c}" ${nset.cats[c]!==false?'checked':''}></label>`).join('')}</div></section>
   <section class="card"><h2>Evening summary</h2><div class="cap">How the day went, and what is still open.</div>
@@ -434,12 +483,14 @@ function ensure(k){const d=parse(k);logs[k]=logs[k]?JSON.parse(JSON.stringify(lo
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;try{localStorage.setItem('rt_tab',tab)}catch(x){}if(tab==='today')cur=new Date();render();window.scrollTo(0,0);return}
+  if(t.id==='prev'||t.id==='next'||t.dataset.tab||t.dataset.go)editing=null;
   if(t.id==='prev'){if(tab==='today')cur=add(cur,-1);else weekOff--;render();return}
   if(t.id==='next'){if(tab==='today')cur=add(cur,1);else weekOff++;render();return}
   if(t.id==='amode'){authMode=authMode==='signup'?'signin':'signup';render();return}
   if(t.id==='non'){turnOn();return}
   if(t.id==='noff'){turnOff();return}
   if(t.id==='ntest'){runTest();return}
+  if(t.dataset.grace){nset.grace=+t.dataset.grace;render();saveN();return}
   if(t.dataset.lead){nset.lead=+t.dataset.lead;render();saveN();return}
   if(t.id==='signout'){SB.auth.signOut();return}
   if(t.id==='thisweek'){weekOff=0;render();return}
@@ -447,7 +498,12 @@ document.addEventListener('click',e=>{
   if(t.id==='sampleOff'){sample=false;render();return}
   if(t.dataset.go){cur=parse(t.dataset.go);tab='today';render();window.scrollTo(0,0);return}
   const k=key(cur);
-  if(t.dataset.id){const lg=ensure(k);const id=t.dataset.id;if(lg.done[id])delete lg.done[id];else lg.done[id]=true;lg.updatedAt=new Date().toISOString();render();save(k);return}
+  if(t.dataset.edit){editing=editing===t.dataset.edit?null:t.dataset.edit;render();return}
+  if(t.dataset.edclose){editing=null;render();return}
+  if(t.dataset.at&&editing){const lg=ensure(k);lg.at=lg.at||{};if(t.dataset.at==='clear')delete lg.at[editing];else lg.at[editing]=hm24(+t.dataset.at);lg.updatedAt=new Date().toISOString();editing=null;render();save(k);return}
+  if(t.dataset.id){const lg=ensure(k);const id=t.dataset.id;lg.at=lg.at||{};
+    if(lg.done[id]){delete lg.done[id];delete lg.at[id];if(editing===id)editing=null}
+    else{lg.done[id]=true;if(k===todayK())lg.at[id]=hm24(nowMin());editing=id}lg.updatedAt=new Date().toISOString();render();save(k);return}
   if(t.dataset.rate){const lg=ensure(k);const v=+t.dataset.rate;lg.rating=lg.rating===v?null:v;render();save(k);return}
 });
 document.addEventListener('submit',async e=>{if(e.target.id!=='authf')return;e.preventDefault();
@@ -456,6 +512,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='authf')return;e.p
   else r=await SB.auth.signInWithPassword({email:em,password:pw});
   if(r.error){const m=r.error.message||'';er.textContent=/closed|Database error/i.test(m)?'This app already has its account. Use Sign in.':m}});
 document.addEventListener('change',e=>{
+  if(e.target.id==='atpick'&&editing&&/^\d{2}:\d{2}$/.test(e.target.value)){const k=key(cur);const lg=ensure(k);lg.at=lg.at||{};lg.at[editing]=e.target.value;lg.updatedAt=new Date().toISOString();editing=null;render();save(k);return}
   if(e.target.dataset&&e.target.dataset.cat){nset.cats[e.target.dataset.cat]=e.target.checked;saveN();return}
   if(e.target.id==='nsum'){nset.summary=e.target.checked;saveN();return}
   if(e.target.id==='nsumt'&&/^\d{2}:\d{2}$/.test(e.target.value)){nset.summaryTime=e.target.value;saveN();return}if(e.target.id==='note'){const k=key(cur);const lg=ensure(k);lg.note=e.target.value.slice(0,2000);save(k)}});
